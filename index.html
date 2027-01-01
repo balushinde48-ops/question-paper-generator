@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Question Paper Generator</title>
+    <!-- Library to convert HTML to PDF -->
+    <script src="https://cloudflare.com"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #2c3e50; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .full-width { grid-column: span 2; }
+        label { font-weight: bold; display: block; margin-bottom: 5px; font-size: 14px; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #28a745; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        button:hover { background: #218838; }
+        button:disabled { background: #94d3a2; cursor: not-allowed; }
+        .btn-pdf { background: #007bff; display: none; margin-top: 15px; }
+        .btn-pdf:hover { background: #0056b3; }
+        #paper-preview { margin-top: 30px; padding: 30px; border: 1px solid #ddd; background: #fff; display: none; line-height: 1.6; }
+        .loader { text-align: center; display: none; margin-top: 15px; font-weight: bold; color: #555; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>AI Question Paper Generator</h2>
+    
+    <div class="form-grid">
+        <div class="full-width">
+            <label>GitHub Token (Required for AI)</label>
+            <input type="password" id="token" placeholder="Paste your github_pat_ or ghp_ token here">
+        </div>
+
+        <div>
+            <label>Board</label>
+            <select id="board">
+                <option value="Maharashtra State Board">Maharashtra State Board</option>
+                <option value="CBSE">CBSE</option>
+                <option value="ICSE">ICSE</option>
+                <option value="Gujarat Board (GSEB)">Gujarat Board (GSEB)</option>
+                <option value="Other State Board">Other State Board</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Standard / Class</label>
+            <select id="std">
+                <option value="Class 5">Class 5</option>
+                <option value="Class 6">Class 6</option>
+                <option value="Class 7">Class 7</option>
+                <option value="Class 8">Class 8</option>
+                <option value="Class 9">Class 9</option>
+                <option value="Class 10" selected>Class 10</option>
+                <option value="Class 11">Class 11</option>
+                <option value="Class 12">Class 12</option>
+            </select>
+        </div>
+
+        <div>
+            <label>Subject</label>
+            <input type="text" id="subject" placeholder="e.g., Science, Mathematics, History">
+        </div>
+
+        <div>
+            <label>Total Marks</label>
+            <input type="number" id="marks" value="20" min="5" max="100">
+        </div>
+
+        <div class="full-width">
+            <label>Topic / Chapter Name</label>
+            <input type="text" id="topic" placeholder="e.g., Gravitation, Trigonometry, Mughal Empire">
+        </div>
+    </div>
+
+    <button id="generate-btn" onclick="generatePaper()">Generate Question Paper</button>
+    <div class="loader" id="loader">Generating paper with AI... Please wait 10-15 seconds...</div>
+
+    <!-- Preview Area that turns into PDF -->
+    <div id="paper-preview"></div>
+    <button class="btn-pdf" id="pdf-btn" onclick="downloadPDF()">Download as PDF</button>
+</div>
+
+<script>
+    // Save token in browser so teacher doesn't have to paste it every time
+    window.onload = () => {
+        if(localStorage.getItem('gh_token')) {
+            document.getElementById('token').value = localStorage.getItem('gh_token');
+        }
+    };
+
+    async function generatePaper() {
+        const token = document.getElementById('token').value.trim();
+        const board = document.getElementById('board').value;
+        const std = document.getElementById('std').value;
+        const subject = document.getElementById('subject').value.trim();
+        const marks = document.getElementById('marks').value;
+        const topic = document.getElementById('topic').value.trim();
+
+        if (!token || !subject || !topic || !marks) {
+            alert("Please fill in all fields including your GitHub Token.");
+            return;
+        }
+
+        localStorage.setItem('gh_token', token);
+
+        const btn = document.getElementById('generate-btn');
+        const loader = document.getElementById('loader');
+        const preview = document.getElementById('paper-preview');
+        const pdfBtn = document.getElementById('pdf-btn');
+
+        btn.disabled = true;
+        loader.style.display = 'block';
+        preview.style.display = 'none';
+        pdfBtn.style.display = 'none';
+
+        const prompt = `Create a formal school exam question paper formatted strictly in clean HTML (do not use markdown \`\`\`html tags, just return raw HTML tags like <h3>, <p>, <table>, <ol>, <li>).
+        Details:
+        - Board: ${board}
+        - Standard: ${std}
+        - Subject: ${subject}
+        - Topic: ${topic}
+        - Total Marks: ${marks}
+
+        Include a proper school exam header at the top (with Board, Class, Subject, Topic, Time, and Max Marks), followed by well-structured sections (e.g., MCQs, Short Answer, Long Answer) where the sum of question marks equals exactly ${marks}. Align marks to the right side of each question.`;
+
+        try {
+            const response = await fetch("https://azure.com", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    model: "gpt-4o-mini",
+                    messages: [
+                        { role: "system", content: "You are an experienced school teacher who creates accurate, curriculum-aligned exam papers." },
+                        { role: "user", content: prompt }
+                    ],
+                    temperature: 0.7
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error("API Error: Check if your GitHub Token is valid and has Models access.");
+            }
+
+            const data = await response.json();
+            let paperHTML = data.choices[0].message.content;
+            
+            // Clean up any accidental markdown backticks
+            paperHTML = paperHTML.replace(/```html/g, "").replace(/```/g, "");
+
+            preview.innerHTML = paperHTML;
+            preview.style.display = 'block';
+            pdfBtn.style.display = 'block';
+
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            btn.disabled = false;
+            loader.style.display = 'none';
+        }
+    }
+
+    function downloadPDF() {
+        const element = document.getElementById('paper-preview');
+        const subject = document.getElementById('subject').value.trim();
+        const std = document.getElementById('std').value;
+        
+        const opt = {
+            margin:       10,
+            filename:     `${std}_${subject}_Question_Paper.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save();
+    }
+</script>
+
+</body>
+</html>
